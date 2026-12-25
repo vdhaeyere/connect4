@@ -55,25 +55,53 @@ two on the dev server). `dotnet run -c Release` is a little faster.
 
 ## Game log
 
-Every game has a compact code, e.g. `L3H 3423150`:
+Every game has a compact, transferable code. Two formats share the header
+`L<level><H|A>`: `L3` is the AI difficulty level (1–5), and `H`/`A` marks who
+moved first (Human / AI). Players alternate strictly, so the header alone is
+enough to attribute every move.
 
-- `L3` — the AI difficulty level (1–5)
-- `H` / `A` — who moved first (Human / AI). Players alternate strictly, so this
-  is enough to attribute every move.
-- `3423150` — the columns played, in order (zero-based).
+**Decimal (version 1)** — no version marker; one digit per move, numbered
+**1–7** (left to right, as on the board), so `0` is never a valid move:
+
+```
+L3H 453
+```
+
+**Bitstream (version 2)** — the `:2` marker selects the compact format. Moves
+are packed as a bitstream in base36: each move takes three bits (the column
+numbered 1–7), six moves are packed per group and written as four zero-padded
+base36 characters, and groups are separated by spaces to keep the code easy to
+read and retype. The final group is padded with zero bits (move value 0),
+which can never be a real move:
+
+```
+L3H:2 3a4g 9x2f
+```
+
+`Parse` tells the two apart by the marker: no marker means decimal, `:2` means
+bitstream, and anything else is rejected. The old zero-based codes are
+rejected too — their `0`s are not valid moves. `ToCode()` always writes the
+bitstream form; `ToDecimalCode()` writes the decimal form.
 
 Replaying the moves reconstructs the exact position, the player to move, and
 the outcome — a finished game stays finished, and a game that is not over can
 simply be continued. In the UI, the **Log** button shows the current game's
 code and lets you load a code to restore that game (the difficulty selector
-follows the loaded level; if the AI is to move, it moves immediately).
+follows the loaded level; if the AI is to move, it moves immediately). Both
+formats load; the UI displays the bitstream form.
+
+For example, the level-4 game (AI opens, wins on move 35) recorded in the old
+zero-based format as `L4A 33332410221230200111432160605666655` is written as
+`L4A 44443521332341311222543271716777766` in decimal, or
+`L4A:2 37kt 1j2r 2xje 1n2y 5307 5m7k` as a bitstream.
 
 The same is available programmatically:
 
 ```csharp
-var code = GameLog.FromGame(game, Difficulty.Level3).ToCode(); // "L3H 34…"
-var log = GameLog.Parse(code);                                  // case/whitespace tolerant
-var resumed = log.Replay();                                     // validated; throws InvalidGameLogException
+var code = GameLog.FromGame(game, Difficulty.Level3).ToCode();             // "L3H:2 3a4g…"
+var decimalCode = GameLog.FromGame(game, Difficulty.Level3).ToDecimalCode(); // "L3H 453…"
+var log = GameLog.Parse(code);                                              // case/whitespace tolerant
+var resumed = log.Replay();                                                 // validated; throws InvalidGameLogException
 ```
 
 ## Design notes
