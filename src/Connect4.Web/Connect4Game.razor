@@ -14,7 +14,7 @@
                 <option value="Level5">Level 5 · Near-perfect</option>
             </select>
         </label>
-        <button @onclick="NewGame">New game</button>
+        <button @onclick="NewGame" disabled="@_thinking">New game</button>
     </div>
 
     <div class="status">@StatusText</div>
@@ -54,6 +54,7 @@
 
     private Game _game = Game.Start(Human);
     private Difficulty _difficulty = Difficulty.Level3;
+    private bool _thinking;
 
     private bool CanPlay => _game.State == GameState.InProgress && _game.CurrentPlayer == Human;
 
@@ -62,10 +63,10 @@
         GameState.Won when _game.Winner == Human => "You win!",
         GameState.Won => "The AI wins.",
         GameState.Draw => "It's a draw.",
-        _ => CanPlay ? "Your turn." : "AI is thinking…",
+        _ => CanPlay && !_thinking ? "Your turn." : "AI is thinking…",
     };
 
-    private void Play(int column)
+    private async Task Play(int column)
     {
         if (!CanPlay)
         {
@@ -73,22 +74,34 @@
         }
 
         _game.Play(column);
-        PlayAiTurn();
+        await PlayAiTurnAsync();
     }
 
-    private void NewGame()
+    private async Task NewGame()
     {
+        if (_thinking)
+        {
+            return;
+        }
+
         _game = _game.NewGame(); // The first player swaps, so players alternate who begins.
-        PlayAiTurn();            // Covers the game where the AI begins.
+        await PlayAiTurnAsync(); // Covers the game where the AI begins.
     }
 
-    private void PlayAiTurn()
+    private async Task PlayAiTurnAsync()
     {
         while (_game.State == GameState.InProgress && _game.CurrentPlayer == Ai)
         {
+            // Paint the thinking status before the synchronous search blocks the thread.
+            _thinking = true;
+            StateHasChanged();
+            await Task.Delay(10);
+
             var ai = new AiPlayer(Ai, _difficulty);
             _game.Play(ai.ChooseMove(_game.Board));
         }
+
+        _thinking = false;
     }
 
     private bool IsWinningCell(int row, int column) =>

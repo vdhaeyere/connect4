@@ -11,13 +11,18 @@ internal sealed class Search
     private static readonly int[] MoveOrder = [3, 2, 4, 1, 5, 0, 6];
 
     private const int MaxDepth = 11;
-    private const int NodeBudget = 200_000;
+    private const int NodeBudget = 40_000;
 
     private Board _board = null!;
     private Player _player;
     private Random _random = null!;
     private int _nodes;
     private int _nodeLimit;
+
+    // Root move order: centre-first initially, then ordered by the previous
+    // iteration's scores so deeper iterations prune better.
+    private int[] _orderedRootMoves = MoveOrder;
+    private readonly int[] _rootScores = new int[Board.Columns];
 
     internal int FindMove(Board board, Player player, Difficulty difficulty, Random random)
     {
@@ -26,6 +31,8 @@ internal sealed class Search
         _random = random;
         _nodes = 0;
         _nodeLimit = 0;
+        _orderedRootMoves = MoveOrder;
+        Array.Fill(_rootScores, int.MinValue);
 
         if (CountValidMoves() == 0)
         {
@@ -43,13 +50,18 @@ internal sealed class Search
         };
     }
 
-    /// <summary>Evaluates every legal opening move with a full-width window, so ties break centre-first.</summary>
+    /// <summary>
+    /// Evaluates every legal opening move, narrowing the window with alpha as we go.
+    /// Ties keep the first best move in <see cref="_orderedRootMoves"/>, so the ordering
+    /// decides equal-scoring moves deterministically.
+    /// </summary>
     private (int Column, int Score) RootSearch(int depth)
     {
         var bestColumn = -1;
         var bestScore = int.MinValue;
+        var alpha = int.MinValue;
 
-        foreach (var column in MoveOrder)
+        foreach (var column in _orderedRootMoves)
         {
             if (_board.GetDropRow(column) < 0)
             {
@@ -59,13 +71,20 @@ internal sealed class Search
             var row = _board.Drop(column, _player);
             var score = _board.TryFindWinningLine(row, column) is not null
                 ? Evaluator.WinScore
-                : -Negamax(depth - 1, int.MinValue, int.MaxValue, _player.Opponent(), 1);
+                : -Negamax(depth - 1, int.MinValue, -alpha, _player.Opponent(), 1);
             _board.Undo();
+
+            _rootScores[column] = score;
 
             if (score > bestScore)
             {
                 bestScore = score;
                 bestColumn = column;
+            }
+
+            if (bestScore > alpha)
+            {
+                alpha = bestScore;
             }
         }
 
@@ -132,6 +151,7 @@ internal sealed class Search
             }
 
             bestColumn = column;
+            ReorderRootMoves();
 
             if (score >= Evaluator.WinScore - MaxDepth)
             {
@@ -140,6 +160,18 @@ internal sealed class Search
         }
 
         return bestColumn;
+    }
+
+    /// <summary>Orders the root moves by the previous iteration's scores, centre-first on ties.</summary>
+    private void ReorderRootMoves()
+    {
+        _orderedRootMoves =
+        [
+            .. Enumerable.Range(0, Board.Columns)
+                .OrderByDescending(column => _rootScores[column])
+                .ThenBy(column => Array.IndexOf(MoveOrder, column))
+                .Where(column => _board.GetDropRow(column) >= 0),
+        ];
     }
 
     private int RandomAmongValid()
