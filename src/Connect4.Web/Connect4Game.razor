@@ -1,0 +1,97 @@
+@using Connect4.Game
+
+<div class="game">
+    <h1>Connect 4</h1>
+
+    <div class="controls">
+        <label>
+            Difficulty
+            <select @bind="_difficulty">
+                <option value="Level1">Level 1 · Novice</option>
+                <option value="Level2">Level 2 · Casual</option>
+                <option value="Level3">Level 3 · Balanced</option>
+                <option value="Level4">Level 4 · Strong</option>
+                <option value="Level5">Level 5 · Near-perfect</option>
+            </select>
+        </label>
+        <button @onclick="NewGame">New game</button>
+    </div>
+
+    <div class="status">@StatusText</div>
+
+    <div class="board">
+        @for (var row = Board.Rows - 1; row >= 0; row--)
+        {
+            <div class="row">
+                @for (var column = 0; column < Board.Columns; column++)
+                {
+                    var currentRow = row;
+                    var currentColumn = column;
+                    var player = _game.Board.GetCell(currentRow, currentColumn);
+                    var classes = player switch
+                    {
+                        Player.One => "cell one",
+                        Player.Two => "cell two",
+                        _ => "cell",
+                    };
+                    if (IsWinningCell(currentRow, currentColumn))
+                    {
+                        classes += " winning";
+                    }
+                    <button class="@classes"
+                            disabled="@(!CanPlay)"
+                            aria-label="@($"Column {currentColumn + 1}")"
+                            @onclick="() => Play(currentColumn)"></button>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private const Player Human = Player.One;
+    private const Player Ai = Player.Two;
+
+    private Game _game = Game.Start(Human);
+    private Difficulty _difficulty = Difficulty.Level3;
+
+    private bool CanPlay => _game.State == GameState.InProgress && _game.CurrentPlayer == Human;
+
+    private string StatusText => _game.State switch
+    {
+        GameState.Won when _game.Winner == Human => "You win!",
+        GameState.Won => "The AI wins.",
+        GameState.Draw => "It's a draw.",
+        _ => CanPlay ? "Your turn." : "AI is thinking…",
+    };
+
+    private void Play(int column)
+    {
+        if (!CanPlay)
+        {
+            return;
+        }
+
+        _game.Play(column);
+        PlayAiTurn();
+    }
+
+    private void NewGame()
+    {
+        _game = _game.NewGame(); // The first player swaps, so players alternate who begins.
+        PlayAiTurn();            // Covers the game where the AI begins.
+    }
+
+    private void PlayAiTurn()
+    {
+        while (_game.State == GameState.InProgress && _game.CurrentPlayer == Ai)
+        {
+            var ai = new AiPlayer(Ai, _difficulty);
+            _game.Play(ai.ChooseMove(_game.Board));
+        }
+    }
+
+    private bool IsWinningCell(int row, int column) =>
+        _game.WinningLine is { Count: 4 } line &&
+        line.Any(position => position.Row == row && position.Column == column);
+}

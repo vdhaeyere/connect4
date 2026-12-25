@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Connect4.Game/Connect4.Game.csproj" />
+    <Project Path="src/Connect4.Web/Connect4.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Connect4.Game.Tests/Connect4.Game.Tests.csproj" />

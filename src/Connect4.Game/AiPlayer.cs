@@ -9,7 +9,6 @@ namespace Connect4.Game;
 /// </summary>
 public sealed class AiPlayer
 {
-    private readonly Player _player;
     private readonly Random _random;
     private readonly Search _search = new();
 

@@ -1,0 +1,57 @@
+# Connect 4
+
+A Connect 4 game in C#: pure game logic with a five-level AI, covered by a unit
+test suite, plus a Blazor WebAssembly UI that runs in the browser (tested in Firefox).
+
+## Layout
+
+| Project | What it is |
+| --- | --- |
+| `src/Connect4.Game` | Game logic: board, rules, game flow, and the AI (`AiPlayer`). Pure .NET, no UI dependencies. |
+| `tests/Connect4.Game.Tests` | xUnit test suite for the rules, game flow, and AI behaviour. |
+| `src/Connect4.Web` | Blazor WebAssembly app: plain clickable board, difficulty selector, New Game. |
+
+## Requirements
+
+- .NET SDK 11 or later (`src/Connect4.Web` targets `net11.0`; `src/Connect4.Game` targets `net10.0`).
+- A browser with WebAssembly support (Firefox is verified; any modern browser works).
+
+## Build and test
+
+```sh
+dotnet test          # runs the whole test suite
+dotnet build         # builds everything
+```
+
+## Run the game
+
+```sh
+dotnet run --project src/Connect4.Web
+```
+
+Open the URL it prints (default `http://localhost:5118`) in your browser. The app
+runs entirely client-side as WebAssembly; the dev server only hosts static files.
+
+## How the game plays
+
+- You are red (`Player.One`); the AI is yellow (`Player.Two`).
+- The first player of each game alternates, so neither side always opens.
+- Click a column to drop a disc. The winning line is highlighted.
+- The difficulty selector applies from the AI's next move:
+
+| Level | Behaviour |
+| --- | --- |
+| 1 · Novice | Uniformly random valid column |
+| 2 · Casual | Takes an immediate win, otherwise random |
+| 3 · Balanced | Alpha-beta search, 3 plies |
+| 4 · Strong | Alpha-beta search, 5 plies |
+| 5 · Near-perfect | Iterative-deepening alpha-beta up to 11 plies with a node budget |
+
+## Design notes
+
+- `Board` is mutable with `Drop`/`Undo` so the AI search stays allocation-free;
+  `Game` owns a board and enforces turn order, wins, and draws.
+- The AI (`Search`) uses negamax with alpha-beta pruning, centre-first move
+  ordering, and a window-based heuristic evaluation (`Evaluator`). Wins are
+  detected at drop time, so terminal nodes are always exact.
+- Levels 1 and 2 take an injectable `Random`, which keeps tests deterministic.
