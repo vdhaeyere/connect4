@@ -2,9 +2,20 @@
     box-sizing: border-box;
 }
 
+:root {
+    /*
+     * Cell diameter scales with the viewport so a maximised window gets a
+     * proportionally larger board. Height is the binding constraint on wide
+     * screens (the board is wider than tall), width on narrow ones.
+     */
+    --cell: clamp(36px, min(11vw, 10.5vh), 240px);
+    --gap: calc(var(--cell) * 0.15);
+    --board-padding: calc(var(--cell) * 0.18);
+}
+
 body {
     margin: 0;
-    padding: 2rem 1rem;
+    padding: 1rem;
     display: flex;
     justify-content: center;
     font-family: system-ui, sans-serif;
@@ -50,15 +61,15 @@ button {
 
 .board {
     display: inline-block;
-    padding: 10px;
-    border-radius: 12px;
+    padding: var(--board-padding);
+    border-radius: calc(var(--cell) * 0.22);
     background: #1a56b0;
 }
 
 .row {
     display: flex;
-    gap: 8px;
-    margin-bottom: 8px;
+    gap: var(--gap);
+    margin-bottom: var(--gap);
 }
 
 .row:last-child {
@@ -66,8 +77,8 @@ button {
 }
 
 .cell {
-    width: 52px;
-    height: 52px;
+    width: var(--cell);
+    height: var(--cell);
     padding: 0;
     border: none;
     border-radius: 50%;
