@@ -128,6 +128,56 @@ public class AiTests
     [InlineData(Difficulty.Level3)]
     [InlineData(Difficulty.Level4)]
     [InlineData(Difficulty.Level5)]
+    public void DeepAi_BlocksAGapThreat(Difficulty difficulty)
+    {
+        // Red owns (0,3), (0,5) and (0,6): playing (0,4) completes four in a row
+        // on the bottom row. Yellow has no immediate win of its own, so blocking
+        // column 4 is forced. Level 5 regression: an iterative-deepening iteration
+        // that runs out of node budget mid-search returns truncated scores, and
+        // those used to override the previous iteration's correct result — level 5
+        // then stacked column 3 instead of blocking.
+        var board = Boards.FromDiagram(
+            ".......",
+            ".......",
+            "..o....",
+            "..xo...",
+            "..oo...",
+            "..ox.xx");
+
+        var move = new AiPlayer(Player.Two, difficulty).ChooseMove(board);
+
+        Assert.Equal(4, move);
+    }
+
+    [Theory]
+    [InlineData(Difficulty.Level3)]
+    [InlineData(Difficulty.Level4)]
+    [InlineData(Difficulty.Level5)]
+    public void DeepAi_BlocksAGapThreat_NearACentreStack(Difficulty difficulty)
+    {
+        // Yellow to move: Red owns (0,3), (0,5) and (0,6) and threatens to win
+        // at (0,4); Yellow has no immediate win of its own. Before the
+        // alpha-beta window-overflow fix, the first root move tried (the centre
+        // column, centre-first order) was searched with a collapsed window and
+        // returned an inflated score that outranked the block: Levels 3 and 4
+        // played column 3 and lost to (0,4). Position found by random search.
+        var board = Boards.FromDiagram(
+            ".......",
+            ".......",
+            ".......",
+            ".......",
+            "..xo.oo",
+            "xxox.xx");
+
+        var move = new AiPlayer(Player.Two, difficulty).ChooseMove(board);
+
+        Assert.Equal(4, move);
+    }
+
+    [Theory]
+    [InlineData(Difficulty.Level3)]
+    [InlineData(Difficulty.Level4)]
+    [InlineData(Difficulty.Level5)]
     public void DeepAi_BlocksAnImmediateOpponentWin(Difficulty difficulty)
     {
         // Two threatens four in a row on the bottom row; One must block at column 3.

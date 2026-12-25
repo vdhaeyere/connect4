@@ -32,8 +32,9 @@ dotnet run --project src/Connect4.Web
 Open the URL it prints (default `http://localhost:5118`) in your browser. The app
 runs entirely client-side as WebAssembly; the dev server only hosts static files.
 
-For the snappiest AI, run with `dotnet run -c Release` — Debug WebAssembly is
-several times slower than Release, which matters most at difficulty level 5.
+At difficulty level 5 the AI's search runs synchronously on the browser's main
+thread, so expect a brief "AI is thinking…" pause per move (about a second or
+two on the dev server). `dotnet run -c Release` is a little faster.
 
 ## How the game plays
 

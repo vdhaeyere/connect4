@@ -13,6 +13,11 @@ internal sealed class Search
     private const int MaxDepth = 11;
     private const int NodeBudget = 40_000;
 
+    // Safe bounds for alpha-beta windows. Never use int.MinValue here:
+    // negating it as a window bound overflows back to int.MinValue and
+    // collapses the window, which makes the search return garbage scores.
+    private const int Inf = int.MaxValue / 2;
+
     private Board _board = null!;
     private Player _player;
     private Random _random = null!;
@@ -58,8 +63,8 @@ internal sealed class Search
     private (int Column, int Score) RootSearch(int depth)
     {
         var bestColumn = -1;
-        var bestScore = int.MinValue;
-        var alpha = int.MinValue;
+        var bestScore = -Inf;
+        var alpha = -Inf;
 
         foreach (var column in _orderedRootMoves)
         {
@@ -71,7 +76,7 @@ internal sealed class Search
             var row = _board.Drop(column, _player);
             var score = _board.TryFindWinningLine(row, column) is not null
                 ? Evaluator.WinScore
-                : -Negamax(depth - 1, int.MinValue, -alpha, _player.Opponent(), 1);
+                : -Negamax(depth - 1, -Inf, -alpha, _player.Opponent(), 1);
             _board.Undo();
 
             _rootScores[column] = score;
@@ -100,7 +105,7 @@ internal sealed class Search
 
         _nodes++;
 
-        var bestScore = int.MinValue;
+        var bestScore = -Inf;
         var moveCount = 0;
 
         foreach (var column in MoveOrder)
@@ -142,11 +147,19 @@ internal sealed class Search
         _nodeLimit = NodeBudget;
         var bestColumn = MoveOrder.First(column => _board.GetDropRow(column) >= 0);
 
-        for (var depth = 2; depth <= MaxDepth && _nodes < _nodeLimit; depth++)
+        for (var depth = 2; depth <= MaxDepth; depth++)
         {
             var (column, score) = RootSearch(depth);
             if (column < 0)
             {
+                break;
+            }
+
+            if (_nodes >= _nodeLimit)
+            {
+                // The budget ran out mid-iteration, so truncated nodes returned raw
+                // static evaluations and this iteration's scores are unreliable.
+                // Keep the previous iteration's result instead.
                 break;
             }
 
