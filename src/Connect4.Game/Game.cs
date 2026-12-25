@@ -14,6 +14,8 @@ public enum GameState
 /// </summary>
 public sealed class Game
 {
+    private readonly List<int> _moves = [];
+
     private Game(Player firstPlayer)
     {
         FirstPlayer = firstPlayer;
@@ -24,6 +26,12 @@ public sealed class Game
 
     /// <summary>The player who made the first move of this game.</summary>
     public Player FirstPlayer { get; }
+
+    /// <summary>
+    /// The columns played so far, in order. Players alternate strictly, so this
+    /// together with <see cref="FirstPlayer"/> fully describes the game.
+    /// </summary>
+    public IReadOnlyList<int> Moves => _moves;
 
     /// <summary>The player to move now.</summary>
     public Player CurrentPlayer { get; private set; }
@@ -41,7 +49,7 @@ public sealed class Game
     public IReadOnlyList<Position>? WinningLine { get; private set; }
 
     /// <summary>The number of discs played so far.</summary>
-    public int MoveCount { get; private set; }
+    public int MoveCount => _moves.Count;
 
     /// <summary>Starts a new game with <paramref name="firstPlayer"/> moving first.</summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="firstPlayer"/> is neither One nor Two.</exception>
@@ -79,7 +87,7 @@ public sealed class Game
         }
 
         var row = Board.Drop(column, CurrentPlayer);
-        MoveCount++;
+        _moves.Add(column);
 
         var line = Board.TryFindWinningLine(row, column);
         if (line is not null)

@@ -51,6 +51,29 @@ two on the dev server). `dotnet run -c Release` is a little faster.
 | 4 · Strong | Alpha-beta search, 5 plies |
 | 5 · Near-perfect | Iterative-deepening alpha-beta up to 11 plies with a node budget |
 
+## Game log
+
+Every game has a compact code, e.g. `L3H 3423150`:
+
+- `L3` — the AI difficulty level (1–5)
+- `H` / `A` — who moved first (Human / AI). Players alternate strictly, so this
+  is enough to attribute every move.
+- `3423150` — the columns played, in order (zero-based).
+
+Replaying the moves reconstructs the exact position, the player to move, and
+the outcome — a finished game stays finished, and a game that is not over can
+simply be continued. In the UI, the **Log** button shows the current game's
+code and lets you load a code to restore that game (the difficulty selector
+follows the loaded level; if the AI is to move, it moves immediately).
+
+The same is available programmatically:
+
+```csharp
+var code = GameLog.FromGame(game, Difficulty.Level3).ToCode(); // "L3H 34…"
+var log = GameLog.Parse(code);                                  // case/whitespace tolerant
+var resumed = log.Replay();                                     // validated; throws InvalidGameLogException
+```
+
 ## Design notes
 
 - `Board` is mutable with `Drop`/`Undo` so the AI search stays allocation-free;

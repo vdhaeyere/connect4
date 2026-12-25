@@ -8,3 +8,6 @@ public sealed class InvalidMoveException(string message) : Connect4Exception(mes
 
 /// <summary>Thrown when a move is attempted after the game has already ended.</summary>
 public sealed class GameAlreadyOverException(string message) : Connect4Exception(message);
+
+/// <summary>Thrown when a game log code is malformed or contains moves that cannot be replayed.</summary>
+public sealed class InvalidGameLogException(string message) : Connect4Exception(message);

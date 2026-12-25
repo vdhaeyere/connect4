@@ -15,6 +15,7 @@
             </select>
         </label>
         <button @onclick="NewGame" disabled="@_thinking">New game</button>
+        <button @onclick="ToggleLog" aria-pressed="@_showLog">Log</button>
     </div>
 
     <div class="status">@StatusText</div>
@@ -46,6 +47,26 @@
             </div>
         }
     </div>
+
+    @if (_showLog)
+    {
+        <div class="log">
+            <label>
+                Game code
+                <input readonly value="@GameCode" spellcheck="false" />
+            </label>
+            <div class="log-load">
+                <input @bind="_loadCode" aria-label="Game code to load"
+                       placeholder="Load a game, e.g. L3H 3423150" spellcheck="false"
+                       @onkeydown="OnLoadKeyDown" />
+                <button @onclick="LoadGame" disabled="@_thinking">Load</button>
+            </div>
+            @if (_loadError is not null)
+            {
+                <div class="log-error" role="alert">@_loadError</div>
+            }
+        </div>
+    }
 </div>
 
 @code {
@@ -55,6 +76,12 @@
     private Game _game = Game.Start(Human);
     private Difficulty _difficulty = Difficulty.Level3;
     private bool _thinking;
+    private bool _showLog;
+    private string _loadCode = "";
+    private string? _loadError;
+
+    /// <summary>The compact code for the current game; reflects the difficulty selector.</summary>
+    private string GameCode => GameLog.FromGame(_game, _difficulty).ToCode();
 
     private bool CanPlay => _game.State == GameState.InProgress && _game.CurrentPlayer == Human;
 
@@ -102,6 +129,37 @@
         }
 
         _thinking = false;
+    }
+
+    private void ToggleLog() => _showLog = !_showLog;
+
+    private async Task OnLoadKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await LoadGame();
+        }
+    }
+
+    private async Task LoadGame()
+    {
+        if (_thinking)
+        {
+            return;
+        }
+
+        try
+        {
+            var log = GameLog.Parse(_loadCode);
+            _game = log.Replay();
+            _difficulty = log.Level; // Continue at the level the game was recorded at.
+            _loadError = null;
+            await PlayAiTurnAsync(); // If the AI is to move, it plays now.
+        }
+        catch (InvalidGameLogException ex)
+        {
+            _loadError = ex.Message;
+        }
     }
 
     private bool IsWinningCell(int row, int column) =>
