@@ -41,7 +41,9 @@ two on the dev server). `dotnet run -c Release` is a little faster.
 - You are red (`Player.One`); the AI is yellow (`Player.Two`).
 - The first player of each game alternates, so neither side always opens.
 - Click a column to drop a disc. The winning line is highlighted.
-- The difficulty selector applies from the AI's next move:
+- The difficulty selector applies from the AI's next move. The level recorded
+  in the game code is the one in effect when the game's first move is played,
+  and never changes afterwards:
 
 | Level | Behaviour |
 | --- | --- |

@@ -79,9 +79,25 @@
     private bool _showLog;
     private string _loadCode = "";
     private string? _loadError;
+    private Difficulty? _recordedLevel; // Frozen when the first move of the game is played.
 
-    /// <summary>The compact code for the current game; reflects the difficulty selector.</summary>
-    private string GameCode => GameLog.FromGame(_game, _difficulty).ToCode();
+    /// <summary>
+    /// The level recorded in the game code: the difficulty selector until the first move
+    /// of the game is played, and frozen at that value for the rest of the game.
+    /// </summary>
+    private Difficulty RecordedLevel => _recordedLevel ?? _difficulty;
+
+    /// <summary>The compact code for the current game.</summary>
+    private string GameCode => GameLog.FromGame(_game, RecordedLevel).ToCode();
+
+    /// <summary>Records the current selector level, if this is the game's first move.</summary>
+    private void LockRecordedLevel()
+    {
+        if (_game.MoveCount == 0)
+        {
+            _recordedLevel = _difficulty;
+        }
+    }
 
     private bool CanPlay => _game.State == GameState.InProgress && _game.CurrentPlayer == Human;
 
@@ -100,6 +116,7 @@
             return;
         }
 
+        LockRecordedLevel();
         _game.Play(column);
         await PlayAiTurnAsync();
     }
@@ -111,6 +128,7 @@
             return;
         }
 
+        _recordedLevel = null; // A new game records its level afresh.
         _game = _game.NewGame(); // The first player swaps, so players alternate who begins.
         await PlayAiTurnAsync(); // Covers the game where the AI begins.
     }
@@ -124,6 +142,7 @@
             StateHasChanged();
             await Task.Delay(10);
 
+            LockRecordedLevel(); // The AI may open a game; its first move records the level.
             var ai = new AiPlayer(Ai, _difficulty);
             _game.Play(ai.ChooseMove(_game.Board));
         }
@@ -153,6 +172,7 @@
             var log = GameLog.Parse(_loadCode);
             _game = log.Replay();
             _difficulty = log.Level; // Continue at the level the game was recorded at.
+            _recordedLevel = log.Moves.Count > 0 ? log.Level : null; // The code's level is the game's recorded level.
             _loadError = null;
             await PlayAiTurnAsync(); // If the AI is to move, it plays now.
         }
