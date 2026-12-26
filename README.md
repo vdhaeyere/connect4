@@ -72,16 +72,28 @@ are packed as a bitstream in base36: each move takes three bits (the column
 numbered 1–7), six moves are packed per group and written as four zero-padded
 base36 characters, and groups are separated by spaces to keep the code easy to
 read and retype. The final group is padded with zero bits (move value 0),
-which can never be a real move:
+which can never be a real move. The code ends with a two-character **check
+code** — a CRC-8 over the move groups — that catches mistyped characters when
+the code is retyped:
 
 ```
-L3H:2 3a4g 9x2f
+L3H:2 3a4g 9x2f 0c
 ```
 
 `Parse` tells the two apart by the marker: no marker means decimal, `:2` means
 bitstream, and anything else is rejected. The old zero-based codes are
 rejected too — their `0`s are not valid moves. `ToCode()` always writes the
-bitstream form; `ToDecimalCode()` writes the decimal form.
+bitstream form (with its check code); `ToDecimalCode()` writes the decimal
+form.
+
+The check code is verified whenever present. CRC-8 guarantees detection of any
+single mistyped character, and most other retyping errors — swapped
+characters, dropped characters, a dropped group — fail the check too, with a
+clear "does not match" message. Move groups are always four characters while
+the check is exactly two, so its presence is recognised by length alone: codes
+without one (written before check codes existed) still load. The check covers
+the move groups only; the header is validated by its structure, and the
+decimal format carries no check.
 
 Replaying the moves reconstructs the exact position, the player to move, and
 the outcome — a finished game stays finished, and a game that is not over can
@@ -93,12 +105,12 @@ formats load; the UI displays the bitstream form.
 For example, the level-4 game (AI opens, wins on move 35) recorded in the old
 zero-based format as `L4A 33332410221230200111432160605666655` is written as
 `L4A 44443521332341311222543271716777766` in decimal, or
-`L4A:2 37kt 1j2r 2xje 1n2y 5307 5m7k` as a bitstream.
+`L4A:2 37kt 1j2r 2xje 1n2y 5307 5m7k 5e` as a bitstream.
 
 The same is available programmatically:
 
 ```csharp
-var code = GameLog.FromGame(game, Difficulty.Level3).ToCode();             // "L3H:2 3a4g…"
+var code = GameLog.FromGame(game, Difficulty.Level3).ToCode();             // "L3H:2 3a4g 4i…"
 var decimalCode = GameLog.FromGame(game, Difficulty.Level3).ToDecimalCode(); // "L3H 453…"
 var log = GameLog.Parse(code);                                              // case/whitespace tolerant
 var resumed = log.Replay();                                                 // validated; throws InvalidGameLogException

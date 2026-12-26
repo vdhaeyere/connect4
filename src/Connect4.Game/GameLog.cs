@@ -16,12 +16,15 @@ namespace Connect4.Game;
 /// e.g. <c>L3H 453</c>. Each move is a single digit numbered 1–7 (left to right, as on
 /// the board), so <c>0</c> is never a valid move. This format carries no version marker;
 /// a code without one is read as decimal.</description></item>
-/// <item><description><b>Bitstream (version 2)</b> — <c>L&lt;level&gt;&lt;H|A&gt;:2 &lt;groups&gt;</c>,
-/// e.g. <c>L3H:2 3a4g 9x2f</c>. The <c>:2</c> marker selects this compact format: moves
+/// <item><description><b>Bitstream (version 2)</b> — <c>L&lt;level&gt;&lt;H|A&gt;:2 &lt;groups&gt; [check]</c>,
+/// e.g. <c>L3H:2 3a4g 9x2f 4i</c>. The <c>:2</c> marker selects this compact format: moves
 /// are packed as a bitstream in base36, each move taking three bits (the column numbered
 /// 1–7), six moves per group written as four zero-padded base36 characters, groups
 /// separated by spaces so the code stays easy to read and retype. The final group is
-/// padded with zero bits (move value 0), which can never be a real move.</description></item>
+/// padded with zero bits (move value 0), which can never be a real move. The code may end
+/// with a two-character check code — a CRC-8 over the move groups — which catches mistyped
+/// characters when the code is retyped; it is optional when parsing, so codes written
+/// before check codes existed still load.</description></item>
 /// </list>
 /// Parsing is case-insensitive and ignores whitespace.
 /// </remarks>
@@ -32,6 +35,8 @@ public sealed class GameLog
     private const int MovesPerGroup = 6; // 6 moves × 3 bits = 18 bits …
     private const int CharsPerGroup = 4; // … in 4 base36 characters (zero-padded).
     private const int GroupValueLimit = 1 << (BitsPerMove * MovesPerGroup);
+    private const int CheckChars = 2;    // Trailing CRC-8 check: 256 values in 2 base36 chars.
+    private const byte Crc8Polynomial = 0x07;
 
     private static readonly char[] Base36Digits = "0123456789abcdefghijklmnopqrstuvwxyz".ToCharArray();
 
@@ -89,8 +94,10 @@ public sealed class GameLog
     }
 
     /// <summary>
-    /// The compact bitstream code for this game, e.g. <c>L3H:2 3a4g 9x2f</c>.
-    /// For the human-readable decimal form see <see cref="ToDecimalCode"/>.
+    /// The compact bitstream code for this game, e.g. <c>L3H:2 3a4g 9x2f 4i</c>. The code
+    /// ends with a two-character check code (a CRC-8 over the move groups) that catches
+    /// mistyped characters when the code is retyped. For the human-readable decimal form
+    /// see <see cref="ToDecimalCode"/>.
     /// </summary>
     public string ToCode()
     {
@@ -113,6 +120,8 @@ public sealed class GameLog
 
             groups.Add(ToBase36(value));
         }
+
+        groups.Add(ToCheck(Crc8(string.Concat(groups)))); // The trailing check code.
 
         return header + " " + string.Join(' ', groups);
     }
@@ -142,9 +151,11 @@ public sealed class GameLog
     /// <summary>
     /// Parses a code produced by <see cref="ToCode"/> or <see cref="ToDecimalCode"/>.
     /// Case and whitespace are ignored. A header without a version marker is read as
-    /// the decimal format; <c>:2</c> selects the bitstream format.
+    /// the decimal format; <c>:2</c> selects the bitstream format. A bitstream code may
+    /// end with its two-character check code, which is verified when present; codes
+    /// without one (written before check codes existed) are still accepted.
     /// </summary>
-    /// <exception cref="InvalidGameLogException">Thrown when the code is malformed or uses an unsupported format.</exception>
+    /// <exception cref="InvalidGameLogException">Thrown when the code is malformed, its check code does not match, or it uses an unsupported format.</exception>
     public static GameLog Parse(string code)
     {
         ArgumentNullException.ThrowIfNull(code);
@@ -252,6 +263,31 @@ public sealed class GameLog
         return value;
     }
 
+    /// <summary>
+    /// CRC-8 (polynomial 0x07, initial value 0, no reflection) over the canonical
+    /// lowercase move-group text — the same byte sequence <see cref="ToCode"/> feeds
+    /// to <see cref="ToCheck"/>, so verification is case- and whitespace-insensitive.
+    /// </summary>
+    private static byte Crc8(string text)
+    {
+        var crc = 0;
+        foreach (var c in text)
+        {
+            crc ^= c;
+            for (var bit = 0; bit < 8; bit++)
+            {
+                crc = (crc & 0x80) != 0
+                    ? ((crc << 1) ^ Crc8Polynomial) & 0xFF
+                    : (crc << 1) & 0xFF;
+            }
+        }
+
+        return (byte)crc;
+    }
+
+    /// <summary>Encodes a CRC value (0 to 255) as two base36 characters.</summary>
+    private static string ToCheck(byte value) => new([Base36Digits[value / 36], Base36Digits[value % 36]]);
+
     private static List<int> ParseDecimalMoves(string body, string code)
     {
         var moves = new List<int>();
@@ -279,8 +315,32 @@ public sealed class GameLog
 
     private static List<int> ParseBitstreamMoves(string body, string code)
     {
-        var moves = new List<int>();
         var groupTexts = body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+        // A trailing two-character token is the check code: move groups are always
+        // exactly four characters, so the last token's length tells the two apart.
+        // The check is verified before the groups are read, so a single mistyped
+        // character yields a clear "does not match" error rather than a confusing
+        // group error. Codes without a check still load (they predate check codes).
+        if (groupTexts.Length > 0 && groupTexts[^1].Length == CheckChars)
+        {
+            if (groupTexts.Length == 1)
+            {
+                throw new InvalidGameLogException(
+                    $"A check code must follow at least one move group. Got: '{code}'.");
+            }
+
+            var expected = ToCheck(Crc8(string.Concat(groupTexts[..^1].Select(t => t.ToLowerInvariant()))));
+            if (!string.Equals(groupTexts[^1], expected, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidGameLogException(
+                    $"The check code '{groupTexts[^1]}' does not match the moves; the code was probably mistyped. Got: '{code}'.");
+            }
+
+            groupTexts = groupTexts[..^1];
+        }
+
+        var moves = new List<int>();
         for (var g = 0; g < groupTexts.Length; g++)
         {
             if (groupTexts[g].Length != CharsPerGroup)

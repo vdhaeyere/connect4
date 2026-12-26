@@ -24,7 +24,7 @@ public class GameLogTests
         var log = GameLog.FromGame(game, Difficulty.Level5);
 
         // Columns 3, 4, 2 read as 4, 5, 3: bits 100 101 011, zero-padded to six moves.
-        Assert.Equal("L5A:2 3a4g", log.ToCode());
+        Assert.Equal("L5A:2 3a4g 4i", log.ToCode());
         Assert.Equal(Difficulty.Level5, log.Level);
         Assert.Equal(Player.Two, log.FirstPlayer);
         Assert.Equal(new[] { 3, 4, 2 }, log.Moves);
@@ -38,8 +38,9 @@ public class GameLogTests
         var parts = log.ToCode().Split(' ');
 
         Assert.Equal("L3H:2", parts[0]);
-        Assert.Equal(8, parts.Length); // Header plus seven groups (42 moves, six per group).
-        Assert.All(parts[1..], group => Assert.Equal(4, group.Length));
+        Assert.Equal(9, parts.Length); // Header, seven groups (42 moves, six per group), and the check.
+        Assert.All(parts[1..^1], group => Assert.Equal(4, group.Length));
+        Assert.Equal(2, parts[^1].Length); // The check code is two characters.
     }
 
     [Fact]
@@ -49,7 +50,7 @@ public class GameLogTests
 
         var parts = log.ToCode().Split(' ');
 
-        Assert.Equal(3, parts.Length); // Header, a full group, then one padded move.
+        Assert.Equal(4, parts.Length); // Header, a full group, one padded move, and the check.
     }
 
     [Fact]
@@ -189,6 +190,7 @@ public class GameLogTests
     [InlineData("L3H:3 3a4g")]
     [InlineData("L3H:2 3a4")]
     [InlineData("L3H:2 3a4g5")]
+    [InlineData("L3H:2 3a4g 4")] // One character is neither a group nor a two-character check.
     [InlineData("L3H:2 zzzz")]
     [InlineData("L3H:2 3a4g 0000")]
     [InlineData("L3H:2 0000 3a4g")]
@@ -222,7 +224,7 @@ public class GameLogTests
 
         var log = GameLog.Create(Difficulty.Level4, Player.Two, columns);
 
-        Assert.Equal("L4A:2 37kt 1j2r 2xje 1n2y 5307 5m7k", log.ToCode());
+        Assert.Equal("L4A:2 37kt 1j2r 2xje 1n2y 5307 5m7k 5e", log.ToCode());
 
         var replayed = GameLog.Parse(log.ToCode()).Replay();
 
@@ -241,7 +243,7 @@ public class GameLogTests
         Assert.Equal(Difficulty.Level4, log.Level);
         Assert.Equal(Player.Two, log.FirstPlayer);
         Assert.Equal(35, log.Moves.Count);
-        Assert.Equal("L4A:2 37kt 1j2r 2xje 1n2y 5307 5m7k", log.ToCode());
+        Assert.Equal("L4A:2 37kt 1j2r 2xje 1n2y 5307 5m7k 5e", log.ToCode());
 
         var replayed = log.Replay();
 
@@ -269,6 +271,93 @@ public class GameLogTests
 
         Assert.Equal(a, b);
         Assert.Equal(a.GetHashCode(), b.GetHashCode());
+    }
+
+    // ---------- Check code (bitstream format) ----------
+
+    [Fact]
+    public void ToCode_AppendsATwoCharacterCheckCode()
+    {
+        var log = GameLog.Create(Difficulty.Level3, Player.One, [3, 4, 2]);
+
+        Assert.Equal("L3H:2 3a4g 4i", log.ToCode()); // CRC-8 of "3a4g" is 0xA2, encoded as "4i".
+    }
+
+    [Fact]
+    public void Parse_RoundTripsACodeWithItsCheckCode()
+    {
+        var log = GameLog.Create(Difficulty.Level5, Player.Two, [3, 4, 2, 0, 6, 6]);
+
+        Assert.Equal(log, GameLog.Parse(log.ToCode()));
+    }
+
+    [Fact]
+    public void Parse_AcceptsLegacyCodesWithoutACheckCode()
+    {
+        // Codes written before check codes existed carry none and still load.
+        var log = GameLog.Parse("L3H:2 3a4g");
+
+        Assert.Equal(new[] { 3, 4, 2 }, log.Moves);
+    }
+
+    [Fact]
+    public void Parse_VerifiesTheCheckCodeIgnoringCaseAndWhitespace()
+    {
+        var log = GameLog.Parse(" l3h:2  3A4G 4I ");
+
+        Assert.Equal(new[] { 3, 4, 2 }, log.Moves);
+    }
+
+    [Theory]
+    [InlineData("L3H:2 3b4g 4i")] // One character of a group mistyped (the group itself is still valid).
+    [InlineData("L3H:2 9b4g 4i")] // A first character mistyped, even though the group then overflows.
+    [InlineData("L3H:2 3a4g 4j")] // The check code itself mistyped.
+    [InlineData("L3H:2 3a4g 4z")] // The check code itself mistyped.
+    public void Parse_RejectsMistypedMoves_WhenTheCheckCodeDoesNotMatch(string code)
+    {
+        var ex = Assert.Throws<InvalidGameLogException>(() => GameLog.Parse(code));
+
+        Assert.Contains("check code", ex.Message);
+        Assert.Contains("mistyped", ex.Message);
+    }
+
+    [Fact]
+    public void Parse_RejectsAnAdjacentSwap_WhenTheCheckCodeDoesNotMatch()
+    {
+        // "1j2r" retyped as "12jr": every group stays structurally valid, so only
+        // the check code can catch the transposition.
+        var ex = Assert.Throws<InvalidGameLogException>(
+            () => GameLog.Parse("L4A:2 37kt 12jr 2xje 1n2y 5307 5m7k 5e"));
+
+        Assert.Contains("check code", ex.Message);
+    }
+
+    [Fact]
+    public void Parse_RejectsADeletedGroup_WhenTheCheckCodeDoesNotMatch()
+    {
+        // The first group dropped; the remaining groups are valid, so the check catches it.
+        var ex = Assert.Throws<InvalidGameLogException>(
+            () => GameLog.Parse("L4A:2 1j2r 2xje 1n2y 5307 5m7k 5e"));
+
+        Assert.Contains("check code", ex.Message);
+    }
+
+    [Fact]
+    public void Parse_RejectsACheckCodeWithoutAnyMoves()
+    {
+        var ex = Assert.Throws<InvalidGameLogException>(() => GameLog.Parse("L3H:2 4i"));
+
+        Assert.Contains("check code", ex.Message);
+    }
+
+    [Fact]
+    public void Parse_DoesNotCoverTheHeaderWithTheCheckCode()
+    {
+        // The check covers the move groups only; the header is validated by its structure.
+        var log = GameLog.Parse("L4A:2 3a4g 4i");
+
+        Assert.Equal(Difficulty.Level4, log.Level);
+        Assert.Equal(Player.Two, log.FirstPlayer);
     }
 
     // ---------- Replay ----------
