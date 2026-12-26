@@ -48,7 +48,7 @@
         }
     </div>
 
-    @if (_moves.Count > 0)
+    @if (_moves.Count > 0 && (_showLog || GameFinished))
     {
         <div class="vcr">
             <button @onclick="JumpToStart" disabled="@(_thinking || _cursor == 0)"
@@ -125,10 +125,12 @@
     private string? _loadError;
     private Difficulty? _recordedLevel; // Frozen when the first move of the game is played.
 
-    // The playhead state is versioned so the derived Position is replayed only when needed.
+    // The playhead state is versioned so the derived positions are replayed only when needed.
     private int _stateVersion;
     private Game? _position;
     private int _positionVersion = -1;
+    private Game? _endPosition;
+    private int _endPositionVersion = -1;
 
     /// <summary>
     /// The game position at the playhead: the first <see cref="_cursor"/> moves replayed into
@@ -141,17 +143,44 @@
         {
             if (_position is null || _positionVersion != _stateVersion)
             {
-                _position = Game.Start(_firstPlayer);
-                for (var i = 0; i < _cursor; i++)
-                {
-                    _position.Play(_moves[i]);
-                }
-
+                _position = ReplayTo(_cursor);
                 _positionVersion = _stateVersion;
             }
 
             return _position;
         }
+    }
+
+    /// <summary>
+    /// The position of the full move log, whatever the playhead shows: the recorded game
+    /// counts as finished when the log itself describes a won or drawn game.
+    /// </summary>
+    private Game EndPosition
+    {
+        get
+        {
+            if (_endPosition is null || _endPositionVersion != _stateVersion)
+            {
+                _endPosition = ReplayTo(_moves.Count);
+                _endPositionVersion = _stateVersion;
+            }
+
+            return _endPosition;
+        }
+    }
+
+    /// <summary>Whether the recorded game is over (won or drawn).</summary>
+    private bool GameFinished => EndPosition.State != GameState.InProgress;
+
+    private Game ReplayTo(int count)
+    {
+        var game = Game.Start(_firstPlayer);
+        for (var i = 0; i < count; i++)
+        {
+            game.Play(_moves[i]);
+        }
+
+        return game;
     }
 
     /// <summary>Whether the playhead sits at the end of the game — the only place play resumes.</summary>

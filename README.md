@@ -107,7 +107,9 @@ for decimal, which never carries one).
 
 Below the board, a replay bar steps through any game's history — a loaded
 game or your own — with ⏮ ◀ ▶ ⏭ buttons and a slider; the counter shows
-where the playhead is (*move 12 of 35*). Loading a code jumps to its final
+where the playhead is (*move 12 of 35*). The bar stays out of the way during
+normal play: it appears once the game is finished, to review or take back the
+ending, or while the **Log** panel is open. Loading a code jumps to its final
 position; rewind and step to watch the game unfold. Stepping back is
 view-only, so you can fast-forward again, and **Play from here** takes back
 the moves after the playhead and continues playing from that point,
