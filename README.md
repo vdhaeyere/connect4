@@ -105,6 +105,14 @@ one the panel shows — bitstream (v2) with its check code by default, or
 decimal (v1) — with a **Check code** toggle for the bitstream form (disabled
 for decimal, which never carries one).
 
+Below the board, a replay bar steps through any game's history — a loaded
+game or your own — with ⏮ ◀ ▶ ⏭ buttons and a slider; the counter shows
+where the playhead is (*move 12 of 35*). Loading a code jumps to its final
+position; rewind and step to watch the game unfold. Stepping back is
+view-only, so you can fast-forward again, and **Play from here** takes back
+the moves after the playhead and continues playing from that point,
+discarding the rest of the recorded game.
+
 For example, the level-4 game (AI opens, wins on move 35) recorded in the old
 zero-based format as `L4A 33332410221230200111432160605666655` is written as
 `L4A 44443521332341311222543271716777766` in decimal, or
@@ -128,3 +136,7 @@ var resumed = log.Replay();                                                 // v
   ordering, and a window-based heuristic evaluation (`Evaluator`). Wins are
   detected at drop time, so terminal nodes are always exact.
 - Levels 1 and 2 take an injectable `Random`, which keeps tests deterministic.
+- The UI keeps the move log plus a playhead (a cursor into it) and derives the
+  board by replaying the moves up to the cursor — so rewinding needs no undo,
+  and "Play from here" simply truncates the log at the cursor before live play
+  resumes.

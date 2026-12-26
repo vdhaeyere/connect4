@@ -28,7 +28,7 @@
                 {
                     var currentRow = row;
                     var currentColumn = column;
-                    var player = _game.Board.GetCell(currentRow, currentColumn);
+                    var player = Position.Board.GetCell(currentRow, currentColumn);
                     var classes = player switch
                     {
                         Player.One => "cell one",
@@ -47,6 +47,29 @@
             </div>
         }
     </div>
+
+    @if (_moves.Count > 0)
+    {
+        <div class="vcr">
+            <button @onclick="JumpToStart" disabled="@(_thinking || _cursor == 0)"
+                    aria-label="Rewind to the first move" title="To the first move">⏮&#xFE0E;</button>
+            <button @onclick="StepBack" disabled="@(_thinking || _cursor == 0)"
+                    aria-label="Step back one move" title="Back one move">◀&#xFE0E;</button>
+            <button @onclick="StepForward" disabled="@(_thinking || _cursor == _moves.Count)"
+                    aria-label="Step forward one move" title="Forward one move">▶&#xFE0E;</button>
+            <button @onclick="JumpToEnd" disabled="@(_thinking || _cursor == _moves.Count)"
+                    aria-label="Skip to the last move" title="To the last move">⏭&#xFE0E;</button>
+            <input type="range" class="vcr-scrub" min="0" max="@_moves.Count" step="1"
+                   value="@_cursor" @oninput="OnScrub" disabled="@_thinking"
+                   aria-label="Move through the game's history" />
+            <span class="vcr-position">@_cursor / @_moves.Count</span>
+            @if (!AtEnd)
+            {
+                <button @onclick="ResumeFromCursor" disabled="@_thinking"
+                        title="Discard the moves after this point and play on from here">Play from here</button>
+            }
+        </div>
+    }
 
     @if (_showLog)
     {
@@ -90,15 +113,49 @@
     private const Player Human = Player.One;
     private const Player Ai = Player.Two;
 
-    private Game _game = Game.Start(Human);
+    private List<int> _moves = [];   // The game's full move log — what the code describes.
+    private int _cursor;             // Moves shown on the board (0 is the empty board).
+    private Player _firstPlayer = Human;
     private Difficulty _difficulty = Difficulty.Level3;
     private bool _thinking;
     private bool _showLog;
+    private bool _emitDecimal;                 // Code format: bitstream (v2) by default, decimal (v1) when set.
+    private bool _includeCheckCode = true;     // Whether v2 codes carry their check code.
     private string _loadCode = "";
     private string? _loadError;
     private Difficulty? _recordedLevel; // Frozen when the first move of the game is played.
-    private bool _emitDecimal;                 // Code format: bitstream (v2) by default, decimal (v1) when set.
-    private bool _includeCheckCode = true;     // Whether v2 codes carry their check code.
+
+    // The playhead state is versioned so the derived Position is replayed only when needed.
+    private int _stateVersion;
+    private Game? _position;
+    private int _positionVersion = -1;
+
+    /// <summary>
+    /// The game position at the playhead: the first <see cref="_cursor"/> moves replayed into
+    /// a fresh game. Moves are only ever appended at the end, so rewinding needs no undo —
+    /// the board is simply the replay up to the cursor.
+    /// </summary>
+    private Game Position
+    {
+        get
+        {
+            if (_position is null || _positionVersion != _stateVersion)
+            {
+                _position = Game.Start(_firstPlayer);
+                for (var i = 0; i < _cursor; i++)
+                {
+                    _position.Play(_moves[i]);
+                }
+
+                _positionVersion = _stateVersion;
+            }
+
+            return _position;
+        }
+    }
+
+    /// <summary>Whether the playhead sits at the end of the game — the only place play resumes.</summary>
+    private bool AtEnd => _cursor == _moves.Count;
 
     /// <summary>
     /// The level recorded in the game code: the difficulty selector until the first move
@@ -106,29 +163,31 @@
     /// </summary>
     private Difficulty RecordedLevel => _recordedLevel ?? _difficulty;
 
-    /// <summary>The code for the current game, in the selected format.</summary>
+    /// <summary>The code for the current game — the full move log, whatever the playhead shows.</summary>
     private string GameCode => _emitDecimal
-        ? GameLog.FromGame(_game, RecordedLevel).ToDecimalCode()
-        : GameLog.FromGame(_game, RecordedLevel).ToCode(_includeCheckCode);
+        ? GameLog.Create(RecordedLevel, _firstPlayer, _moves).ToDecimalCode()
+        : GameLog.Create(RecordedLevel, _firstPlayer, _moves).ToCode(_includeCheckCode);
+
+    private bool CanPlay => AtEnd && Position.State == GameState.InProgress && Position.CurrentPlayer == Human;
+
+    private string StatusText => !AtEnd
+        ? $"Replay — move {_cursor} of {_moves.Count}"
+        : Position.State switch
+        {
+            GameState.Won when Position.Winner == Human => "You win!",
+            GameState.Won => "The AI wins.",
+            GameState.Draw => "It's a draw.",
+            _ => CanPlay ? "Your turn." : "AI is thinking…",
+        };
 
     /// <summary>Records the current selector level, if this is the game's first move.</summary>
     private void LockRecordedLevel()
     {
-        if (_game.MoveCount == 0)
+        if (_moves.Count == 0)
         {
             _recordedLevel = _difficulty;
         }
     }
-
-    private bool CanPlay => _game.State == GameState.InProgress && _game.CurrentPlayer == Human;
-
-    private string StatusText => _game.State switch
-    {
-        GameState.Won when _game.Winner == Human => "You win!",
-        GameState.Won => "The AI wins.",
-        GameState.Draw => "It's a draw.",
-        _ => CanPlay && !_thinking ? "Your turn." : "AI is thinking…",
-    };
 
     private async Task Play(int column)
     {
@@ -138,7 +197,7 @@
         }
 
         LockRecordedLevel();
-        _game.Play(column);
+        AppendMove(column);
         await PlayAiTurnAsync();
     }
 
@@ -149,14 +208,17 @@
             return;
         }
 
+        _firstPlayer = _firstPlayer.Opponent(); // Players alternate who begins.
+        _moves.Clear();
+        _cursor = 0;
+        _stateVersion++;
         _recordedLevel = null; // A new game records its level afresh.
-        _game = _game.NewGame(); // The first player swaps, so players alternate who begins.
         await PlayAiTurnAsync(); // Covers the game where the AI begins.
     }
 
     private async Task PlayAiTurnAsync()
     {
-        while (_game.State == GameState.InProgress && _game.CurrentPlayer == Ai)
+        while (Position.State == GameState.InProgress && Position.CurrentPlayer == Ai)
         {
             // Paint the thinking status before the synchronous search blocks the thread.
             _thinking = true;
@@ -165,10 +227,62 @@
 
             LockRecordedLevel(); // The AI may open a game; its first move records the level.
             var ai = new AiPlayer(Ai, _difficulty);
-            _game.Play(ai.ChooseMove(_game.Board));
+            AppendMove(ai.ChooseMove(Position.Board));
         }
 
         _thinking = false;
+    }
+
+    // ---------- Replay: the VCR over the move log ----------
+
+    private void JumpToStart() => ScrubTo(0);
+
+    private void StepBack() => ScrubTo(_cursor - 1);
+
+    private void StepForward() => ScrubTo(_cursor + 1);
+
+    private void JumpToEnd() => ScrubTo(_moves.Count);
+
+    private void OnScrub(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var target))
+        {
+            ScrubTo(target);
+        }
+    }
+
+    private void ScrubTo(int cursor)
+    {
+        _cursor = Math.Clamp(cursor, 0, _moves.Count);
+        _stateVersion++;
+    }
+
+    /// <summary>
+    /// Takes back the moves after the playhead and continues from that point: the rest of
+    /// the recorded game is discarded, and the AI moves at once if it is to play.
+    /// </summary>
+    private async Task ResumeFromCursor()
+    {
+        if (_thinking || AtEnd)
+        {
+            return;
+        }
+
+        _moves.RemoveRange(_cursor, _moves.Count - _cursor);
+        _stateVersion++;
+        if (_moves.Count == 0)
+        {
+            _recordedLevel = null; // Back to the first move: the selector steers the level again.
+        }
+
+        await PlayAiTurnAsync();
+    }
+
+    private void AppendMove(int column)
+    {
+        _moves.Add(column);
+        _cursor = _moves.Count; // Moves are only appended at the end of the game.
+        _stateVersion++;
     }
 
     private void ToggleLog() => _showLog = !_showLog;
@@ -191,7 +305,11 @@
         try
         {
             var log = GameLog.Parse(_loadCode);
-            _game = log.Replay();
+            log.Replay(); // Validates every recorded move before the game is replaced.
+            _moves = [.. log.Moves];
+            _cursor = _moves.Count; // Loading jumps to the final position.
+            _firstPlayer = log.FirstPlayer;
+            _stateVersion++;
             _difficulty = log.Level; // Continue at the level the game was recorded at.
             _recordedLevel = log.Moves.Count > 0 ? log.Level : null; // The code's level is the game's recorded level.
             _loadError = null;
@@ -204,6 +322,6 @@
     }
 
     private bool IsWinningCell(int row, int column) =>
-        _game.WinningLine is { Count: 4 } line &&
+        Position.WinningLine is { Count: 4 } line &&
         line.Any(position => position.Row == row && position.Column == column);
 }
