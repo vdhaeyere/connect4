@@ -11,6 +11,44 @@
     --cell: clamp(36px, min(11vw, 10.5vh), 240px);
     --gap: calc(var(--cell) * 0.15);
     --board-padding: calc(var(--cell) * 0.18);
+
+    /* Light theme (the default). */
+    color-scheme: light;
+    --bg: #eceff4;
+    --fg: #202124;
+    --board: #1a56b0;
+    --cell-bg: #eceff4;
+    --p1: #e04040;
+    --p2: #f2c14e;
+    --win-ring: #202124;
+    --panel-bg: #f6f7f9;
+    --error: #b3261e;
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark; /* Also paints form controls (select, buttons, slider) dark. */
+    --bg: #101216;
+    --fg: #e6e8eb;
+    --board: #1a3a6b;
+    --cell-bg: #2b2f36;
+    --p1: #e05555;
+    --p2: #f2c14e;
+    --win-ring: #e6e8eb;
+    --panel-bg: #1e2126;
+    --error: #f28b82;
+}
+
+/* Colour-blind friendly: the Okabe-Ito safe pair (blue/orange) instead of
+   red/yellow… */
+html[data-cb="on"] {
+    --p1: #0072b2;
+    --p2: #e69f00;
+}
+
+/* …plus a ring on the second player's discs, so the two read differently by
+   shape as well as by colour. */
+html[data-cb="on"] .cell.two {
+    background-image: radial-gradient(circle, transparent 0 28%, var(--cell-bg) 28% 42%, transparent 42%);
 }
 
 body {
@@ -19,8 +57,8 @@ body {
     display: flex;
     justify-content: center;
     font-family: system-ui, sans-serif;
-    background: #eceff4;
-    color: #202124;
+    background: var(--bg);
+    color: var(--fg);
 }
 
 .game {
@@ -63,7 +101,7 @@ button {
     display: inline-block;
     padding: var(--board-padding);
     border-radius: calc(var(--cell) * 0.22);
-    background: #1a56b0;
+    background: var(--board);
 }
 
 .row {
@@ -82,7 +120,7 @@ button {
     padding: 0;
     border: none;
     border-radius: 50%;
-    background: #eceff4;
+    background: var(--cell-bg);
     cursor: pointer;
 }
 
@@ -91,15 +129,15 @@ button {
 }
 
 .cell.one {
-    background: #e04040;
+    background: var(--p1);
 }
 
 .cell.two {
-    background: #f2c14e;
+    background: var(--p2);
 }
 
 .cell.winning {
-    box-shadow: inset 0 0 0 4px #202124;
+    box-shadow: inset 0 0 0 4px var(--win-ring);
 }
 
 .vcr {
@@ -145,7 +183,7 @@ button {
 }
 
 .log input[readonly] {
-    background: #f6f7f9;
+    background: var(--panel-bg);
 }
 
 .log-options {
@@ -170,7 +208,7 @@ button {
 }
 
 .log-error {
-    color: #b3261e;
+    color: var(--error);
     font-size: 0.9rem;
 }
 

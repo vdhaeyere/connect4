@@ -116,6 +116,12 @@ the moves after the playhead and continues playing from that point,
 discarding the rest of the recorded game. **New game** closes the log and
 the bar again, so every game starts from a clean state.
 
+Two display toggles sit in the controls row and are available at all times:
+**Dark theme** and **Color-blind friendly**. The latter swaps the red/yellow
+discs for the colour-blind-safe blue/orange pair and puts a ring on the AI's
+discs, so the two players can be told apart by shape as well as by colour.
+Both preferences take effect immediately and are remembered between visits.
+
 For example, the level-4 game (AI opens, wins on move 35) recorded in the old
 zero-based format as `L4A 33332410221230200111432160605666655` is written as
 `L4A 44443521332341311222543271716777766` in decimal, or

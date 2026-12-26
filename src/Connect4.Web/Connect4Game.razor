@@ -1,4 +1,6 @@
 @using Connect4.Game
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
 
 <div class="game">
     <h1>Connect 4</h1>
@@ -16,6 +18,14 @@
         </label>
         <button @onclick="NewGame" disabled="@_thinking">New game</button>
         <button @onclick="ToggleLog" aria-pressed="@_showLog">Log</button>
+        <label title="Switch between the light and dark themes">
+            <input type="checkbox" checked="@_dark" @onchange="OnDarkToggledAsync" />
+            Dark theme
+        </label>
+        <label title="Colour-blind-safe colours, plus a ring on the AI's discs so the two read differently by shape as well as by colour">
+            <input type="checkbox" checked="@_colorBlind" @onchange="OnColorBlindToggledAsync" />
+            Color-blind friendly
+        </label>
     </div>
 
     <div class="status">@StatusText</div>
@@ -124,6 +134,37 @@
     private string _loadCode = "";
     private string? _loadError;
     private Difficulty? _recordedLevel; // Frozen when the first move of the game is played.
+    private bool _dark;                 // Dark theme; applied to <html> by js/ui.js.
+    private bool _colorBlind;           // Colour-blind-friendly colours and disc rings.
+
+    /// <summary>
+    /// Syncs the toggles with the preferences saved on this device (ui.js has already
+    /// applied them to the document before the first paint, so there is no flash).
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var prefs = await JS.InvokeAsync<string[]>("c4Theme.read");
+        _dark = prefs.Length > 0 && prefs[0] == "dark";
+        _colorBlind = prefs.Length > 1 && prefs[1] == "1";
+        StateHasChanged();
+    }
+
+    private Task OnDarkToggledAsync() => SetUiAsync(!_dark, _colorBlind);
+
+    private Task OnColorBlindToggledAsync() => SetUiAsync(_dark, !_colorBlind);
+
+    /// <summary>Applies both display preferences at once and remembers them.</summary>
+    private async Task SetUiAsync(bool dark, bool colorBlind)
+    {
+        _dark = dark;
+        _colorBlind = colorBlind;
+        await JS.InvokeVoidAsync("c4Theme.apply", dark, colorBlind);
+    }
 
     // The playhead state is versioned so the derived positions are replayed only when needed.
     private int _stateVersion;
