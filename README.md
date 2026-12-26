@@ -145,6 +145,22 @@ var log = GameLog.Parse(code);                                              // c
 var resumed = log.Replay();                                                 // validated; throws InvalidGameLogException
 ```
 
+## Deployment
+
+The game is fully static (Blazor WebAssembly — no server, no database), so it
+hosted for free on any static host. This repo deploys to **GitHub Pages**:
+
+    ./deploy.sh
+
+The script publishes the WASM bundle, patches `<base href>` to the
+project-page path (`/connect4/`), adds a `.nojekyll` marker (without it
+Jekyll deletes the `_framework` folder and the app cannot boot), drops the
+pre-compressed duplicate assets (Pages compresses on the fly), and
+force-pushes the result to the `gh-pages` branch — `main` stays source-only.
+Pages refreshes within a minute:
+
+https://vdhaeyere.github.io/connect4/
+
 ## Design notes
 
 - `Board` is mutable with `Drop`/`Undo` so the AI search stays allocation-free;
