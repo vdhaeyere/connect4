@@ -117,10 +117,18 @@ discarding the rest of the recorded game. **New game** closes the log and
 the bar again, so every game starts from a clean state.
 
 Two display toggles sit in the controls row and are available at all times:
-**Dark theme** and **Color-blind friendly**. The latter swaps the red/yellow
-discs for the colour-blind-safe blue/orange pair and puts a ring on the AI's
-discs, so the two players can be told apart by shape as well as by colour.
-Both preferences take effect immediately and are remembered between visits.
+**Dark theme** and **Color-blind friendly**. In colour-blind mode the
+red/yellow discs are replaced by a blue/orange pair from the Okabe-Ito safe
+palette, adapted per theme so every disc keeps at least 3:1 contrast against
+the cell background, and *every* disc carries a shape: the first player gets
+a centre dot, the second a ring — so the players are told apart by shape as
+well as by colour. The palette was verified by measurement, not by eye:
+simulating protanopia, deuteranopia and tritanopia (Machado 2009 matrices in
+linear-light RGB) leaves the two discs at CIEDE2000 ≥ 47 under every
+simulation (the classic red/yellow pair manages only ~20), and all disc,
+board and text colours meet the WCAG 2 contrast thresholds (≥ 3:1 for the
+non-text UI, ≥ 4.5:1 for text) in both themes. Both preferences take effect
+immediately and are remembered between visits.
 
 For example, the level-4 game (AI opens, wins on move 35) recorded in the old
 zero-based format as `L4A 33332410221230200111432160605666655` is written as

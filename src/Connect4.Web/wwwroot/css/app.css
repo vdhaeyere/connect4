@@ -29,8 +29,11 @@ html[data-theme="dark"] {
     color-scheme: dark; /* Also paints form controls (select, buttons, slider) dark. */
     --bg: #101216;
     --fg: #e6e8eb;
-    --board: #1a3a6b;
-    --cell-bg: #2b2f36;
+    /* Board and cell colours measured for >= 3:1 WCAG contrast (board vs
+       page background, cell vs board) so the playfield and its holes stay
+       clearly identifiable. */
+    --board: #3a6bb5;
+    --cell-bg: #171a1f;
     --p1: #e05555;
     --p2: #f2c14e;
     --win-ring: #e6e8eb;
@@ -39,14 +42,27 @@ html[data-theme="dark"] {
 }
 
 /* Colour-blind friendly: the Okabe-Ito safe pair (blue/orange) instead of
-   red/yellow… */
+   red/yellow. The exact shades depend on the theme so every disc keeps at
+   least 3:1 contrast against the cell background (measured: the light orange
+   #e69f00 fails on the light cells, the dark blue #0072b2 fails on the dark
+   ones — see the CVD/contrast audit in the README). */
 html[data-cb="on"] {
     --p1: #0072b2;
+    --p2: #b37300;
+}
+
+html[data-cb="on"][data-theme="dark"] {
+    --p1: #56b4e9;
     --p2: #e69f00;
 }
 
-/* …plus a ring on the second player's discs, so the two read differently by
-   shape as well as by colour. */
+/* …plus a shape on every disc, so the two players read differently by shape
+   as well as by colour: the first player gets a centre dot, the second a
+   ring. */
+html[data-cb="on"] .cell.one {
+    background-image: radial-gradient(circle, var(--fg) 0 22%, transparent 22%);
+}
+
 html[data-cb="on"] .cell.two {
     background-image: radial-gradient(circle, transparent 0 28%, var(--cell-bg) 28% 42%, transparent 42%);
 }
