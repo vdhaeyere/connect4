@@ -1,0 +1,256 @@
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    /*
+     * Cell diameter scales with the viewport so a maximised window gets a
+     * proportionally larger board. Height is the binding constraint on wide
+     * screens (the board is wider than tall), width on narrow ones.
+     */
+    --cell: clamp(36px, min(11vw, 10.5vh), 240px);
+    --gap: calc(var(--cell) * 0.15);
+    --board-padding: calc(var(--cell) * 0.18);
+
+    /* Light theme (the default). */
+    color-scheme: light;
+    --bg: #eceff4;
+    --fg: #202124;
+    --board: #1a56b0;
+    --cell-bg: #eceff4;
+    --p1: #e04040;
+    --p2: #f2c14e;
+    --win-ring: #202124;
+    --panel-bg: #f6f7f9;
+    --error: #b3261e;
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark; /* Also paints form controls (select, buttons, slider) dark. */
+    --bg: #101216;
+    --fg: #e6e8eb;
+    /* Board and cell colours measured for >= 3:1 WCAG contrast (board vs
+       page background, cell vs board) so the playfield and its holes stay
+       clearly identifiable. */
+    --board: #3a6bb5;
+    --cell-bg: #171a1f;
+    --p1: #e05555;
+    --p2: #f2c14e;
+    --win-ring: #e6e8eb;
+    --panel-bg: #1e2126;
+    --error: #f28b82;
+}
+
+/* Colour-blind friendly: the Okabe-Ito safe pair (blue/orange) instead of
+   red/yellow. The exact shades depend on the theme so every disc keeps at
+   least 3:1 contrast against the cell background (measured: the light orange
+   #e69f00 fails on the light cells, the dark blue #0072b2 fails on the dark
+   ones — see the CVD/contrast audit in the README). */
+html[data-cb="on"] {
+    --p1: #0072b2;
+    --p2: #b37300;
+}
+
+html[data-cb="on"][data-theme="dark"] {
+    --p1: #56b4e9;
+    --p2: #e69f00;
+}
+
+/* …plus a shape on every disc, so the two players read differently by shape
+   as well as by colour: the first player gets a centre dot, the second a
+   ring. */
+html[data-cb="on"] .cell.one {
+    background-image: radial-gradient(circle, var(--fg) 0 22%, transparent 22%);
+}
+
+html[data-cb="on"] .cell.two {
+    background-image: radial-gradient(circle, transparent 0 28%, var(--cell-bg) 28% 42%, transparent 42%);
+}
+
+body {
+    margin: 0;
+    padding: 1rem;
+    display: flex;
+    justify-content: center;
+    font-family: system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+}
+
+.game {
+    text-align: center;
+}
+
+.game h1 {
+    margin: 0 0 1rem;
+    font-size: 1.5rem;
+}
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+
+.controls label {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+select,
+button {
+    font: inherit;
+    padding: 0.35rem 0.75rem;
+}
+
+.status {
+    min-height: 1.6rem;
+    margin-bottom: 0.75rem;
+    font-weight: 600;
+}
+
+.board {
+    display: inline-block;
+    padding: var(--board-padding);
+    border-radius: calc(var(--cell) * 0.22);
+    background: var(--board);
+}
+
+.row {
+    display: flex;
+    gap: var(--gap);
+    margin-bottom: var(--gap);
+}
+
+.row:last-child {
+    margin-bottom: 0;
+}
+
+.cell {
+    width: var(--cell);
+    height: var(--cell);
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--cell-bg);
+    cursor: pointer;
+}
+
+.cell:disabled {
+    cursor: default;
+}
+
+.cell.one {
+    background: var(--p1);
+}
+
+.cell.two {
+    background: var(--p2);
+}
+
+.cell.winning {
+    box-shadow: inset 0 0 0 4px var(--win-ring);
+}
+
+.vcr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: center;
+    align-items: center;
+    margin-top: 0.75rem;
+}
+
+.vcr-scrub {
+    width: min(280px, 45vw);
+}
+
+.vcr-position {
+    font-family: ui-monospace, "Cascadia Mono", "Menlo", monospace;
+    font-variant-numeric: tabular-nums;
+    min-width: 7ch;
+}
+
+.log {
+    max-width: 720px;
+    margin: 1rem auto 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    text-align: left;
+}
+
+.log label {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.log input {
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, "Cascadia Mono", "Menlo", monospace;
+    font-size: 0.95rem;
+    padding: 0.35rem 0.5rem;
+}
+
+.log input[readonly] {
+    background: var(--panel-bg);
+}
+
+.log-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+/* Radios and checkboxes keep their natural size instead of the stretched
+   monospace text-input styling above. */
+.log-options input[type="radio"],
+.log-options input[type="checkbox"] {
+    flex: none;
+    width: auto;
+    padding: 0;
+}
+
+.log-load {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.log-error {
+    color: var(--error);
+    font-size: 0.9rem;
+}
+
+.loading-progress-text {
+    padding-top: 3rem;
+    text-align: center;
+    font-family: system-ui, sans-serif;
+}
+
+#blazor-error-ui {
+    color-scheme: light only;
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.5rem;
+}
