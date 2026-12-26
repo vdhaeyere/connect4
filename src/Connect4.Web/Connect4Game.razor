@@ -55,6 +55,23 @@
                 Game code
                 <input readonly value="@GameCode" spellcheck="false" />
             </label>
+            <div class="log-options">
+                <span>Code format</span>
+                <label>
+                    <input type="radio" name="code-format" checked="@(!_emitDecimal)"
+                           @onchange="() => _emitDecimal = false" />
+                    Bitstream (v2)
+                </label>
+                <label>
+                    <input type="radio" name="code-format" checked="@_emitDecimal"
+                           @onchange="() => _emitDecimal = true" />
+                    Decimal (v1)
+                </label>
+                <label title="The decimal format never carries a check code">
+                    <input type="checkbox" @bind="_includeCheckCode" disabled="@_emitDecimal" />
+                    Check code
+                </label>
+            </div>
             <div class="log-load">
                 <input @bind="_loadCode" aria-label="Game code to load"
                        placeholder="Load a game, e.g. L3H:2 3a4g 4i" spellcheck="false"
@@ -80,6 +97,8 @@
     private string _loadCode = "";
     private string? _loadError;
     private Difficulty? _recordedLevel; // Frozen when the first move of the game is played.
+    private bool _emitDecimal;                 // Code format: bitstream (v2) by default, decimal (v1) when set.
+    private bool _includeCheckCode = true;     // Whether v2 codes carry their check code.
 
     /// <summary>
     /// The level recorded in the game code: the difficulty selector until the first move
@@ -87,8 +106,10 @@
     /// </summary>
     private Difficulty RecordedLevel => _recordedLevel ?? _difficulty;
 
-    /// <summary>The compact code for the current game.</summary>
-    private string GameCode => GameLog.FromGame(_game, RecordedLevel).ToCode();
+    /// <summary>The code for the current game, in the selected format.</summary>
+    private string GameCode => _emitDecimal
+        ? GameLog.FromGame(_game, RecordedLevel).ToDecimalCode()
+        : GameLog.FromGame(_game, RecordedLevel).ToCode(_includeCheckCode);
 
     /// <summary>Records the current selector level, if this is the game's first move.</summary>
     private void LockRecordedLevel()

@@ -292,6 +292,23 @@ public class GameLogTests
     }
 
     [Fact]
+    public void ToCode_WithoutTheCheckCode_OmitsIt()
+    {
+        var log = GameLog.Create(Difficulty.Level3, Player.One, [3, 4, 2]);
+
+        Assert.Equal("L3H:2 3a4g", log.ToCode(includeCheckCode: false));
+        Assert.Equal("L3H:2 3a4g 4i", log.ToCode());
+    }
+
+    [Fact]
+    public void Code_WithoutTheCheckCode_RoundTripsThroughParse()
+    {
+        var log = GameLog.Create(Difficulty.Level5, Player.Two, [3, 4, 2, 0, 6, 6]);
+
+        Assert.Equal(log, GameLog.Parse(log.ToCode(includeCheckCode: false)));
+    }
+
+    [Fact]
     public void Parse_AcceptsLegacyCodesWithoutACheckCode()
     {
         // Codes written before check codes existed carry none and still load.

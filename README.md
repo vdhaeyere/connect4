@@ -82,9 +82,9 @@ L3H:2 3a4g 9x2f 0c
 
 `Parse` tells the two apart by the marker: no marker means decimal, `:2` means
 bitstream, and anything else is rejected. The old zero-based codes are
-rejected too — their `0`s are not valid moves. `ToCode()` always writes the
-bitstream form (with its check code); `ToDecimalCode()` writes the decimal
-form.
+rejected too — their `0`s are not valid moves. `ToCode()` writes the bitstream
+form with its check code, or without one via
+`ToCode(includeCheckCode: false)`; `ToDecimalCode()` writes the decimal form.
 
 The check code is verified whenever present. CRC-8 guarantees detection of any
 single mistyped character, and most other retyping errors — swapped
@@ -100,7 +100,10 @@ the outcome — a finished game stays finished, and a game that is not over can
 simply be continued. In the UI, the **Log** button shows the current game's
 code and lets you load a code to restore that game (the difficulty selector
 follows the loaded level; if the AI is to move, it moves immediately). Both
-formats load; the UI displays the bitstream form.
+formats load whatever code you paste. A **Code format** selector picks which
+one the panel shows — bitstream (v2) with its check code by default, or
+decimal (v1) — with a **Check code** toggle for the bitstream form (disabled
+for decimal, which never carries one).
 
 For example, the level-4 game (AI opens, wins on move 35) recorded in the old
 zero-based format as `L4A 33332410221230200111432160605666655` is written as
@@ -111,6 +114,7 @@ The same is available programmatically:
 
 ```csharp
 var code = GameLog.FromGame(game, Difficulty.Level3).ToCode();             // "L3H:2 3a4g 4i…"
+var plain = GameLog.FromGame(game, Difficulty.Level3).ToCode(false);       // "L3H:2 3a4g…" (no check)
 var decimalCode = GameLog.FromGame(game, Difficulty.Level3).ToDecimalCode(); // "L3H 453…"
 var log = GameLog.Parse(code);                                              // case/whitespace tolerant
 var resumed = log.Replay();                                                 // validated; throws InvalidGameLogException

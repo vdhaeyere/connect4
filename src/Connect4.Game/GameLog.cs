@@ -94,12 +94,17 @@ public sealed class GameLog
     }
 
     /// <summary>
-    /// The compact bitstream code for this game, e.g. <c>L3H:2 3a4g 9x2f 4i</c>. The code
-    /// ends with a two-character check code (a CRC-8 over the move groups) that catches
-    /// mistyped characters when the code is retyped. For the human-readable decimal form
-    /// see <see cref="ToDecimalCode"/>.
+    /// The compact bitstream code for this game, e.g. <c>L3H:2 3a4g 9x2f 4i</c>. By
+    /// default the code ends with a two-character check code (a CRC-8 over the move
+    /// groups) that catches mistyped characters when the code is retyped. For the
+    /// human-readable decimal form see <see cref="ToDecimalCode"/>.
     /// </summary>
-    public string ToCode()
+    /// <param name="includeCheckCode">
+    /// Whether to append the check code. Pass <c>false</c> for the plain bitstream code
+    /// without one, e.g. <c>L3H:2 3a4g 9x2f</c> — the form written before check codes
+    /// existed, which <see cref="Parse"/> still accepts.
+    /// </param>
+    public string ToCode(bool includeCheckCode = true)
     {
         var header = $"L{(int)Level}{(FirstPlayer == Player.One ? 'H' : 'A')}:{FormatVersion}";
         if (Moves.Count == 0)
@@ -121,7 +126,10 @@ public sealed class GameLog
             groups.Add(ToBase36(value));
         }
 
-        groups.Add(ToCheck(Crc8(string.Concat(groups)))); // The trailing check code.
+        if (includeCheckCode)
+        {
+            groups.Add(ToCheck(Crc8(string.Concat(groups)))); // The trailing check code.
+        }
 
         return header + " " + string.Join(' ', groups);
     }
