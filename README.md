@@ -113,7 +113,8 @@ ending, or while the **Log** panel is open. Loading a code jumps to its final
 position; rewind and step to watch the game unfold. Stepping back is
 view-only, so you can fast-forward again, and **Play from here** takes back
 the moves after the playhead and continues playing from that point,
-discarding the rest of the recorded game.
+discarding the rest of the recorded game. **New game** closes the log and
+the bar again, so every game starts from a clean state.
 
 For example, the level-4 game (AI opens, wins on move 35) recorded in the old
 zero-based format as `L4A 33332410221230200111432160605666655` is written as

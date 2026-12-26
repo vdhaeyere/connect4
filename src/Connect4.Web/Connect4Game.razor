@@ -242,6 +242,9 @@
         _cursor = 0;
         _stateVersion++;
         _recordedLevel = null; // A new game records its level afresh.
+        _showLog = false;      // A new game starts from a clean state: the log panel…
+        _loadCode = "";
+        _loadError = null;     // …and any stale load state close again.
         await PlayAiTurnAsync(); // Covers the game where the AI begins.
     }
 
